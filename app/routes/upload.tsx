@@ -5,7 +5,7 @@ import {usePuterStore} from "~/lib/puter";
 import {useNavigate} from "react-router";
 import {convertPdfToImage} from "~/lib/pdf2img";
 import {generateUUID} from "~/lib/utils";
-import {prepareInstructions} from "../../constants";
+import {AIResponseFormat, prepareInstructions} from "../../constants";
 
 const Upload = () => {
     const { auth, isLoading, fs, ai, kv } = usePuterStore();
@@ -18,20 +18,26 @@ const Upload = () => {
         setFile(file)
     }
 
+    // Stop the loading screen and show the error message
+    const showError = (message: string) => {
+        setIsProcessing(false);
+        setStatusText(message);
+    }
+
     const handleAnalyze = async ({ companyName, jobTitle, jobDescription, file }: { companyName: string, jobTitle: string, jobDescription: string, file: File  }) => {
         setIsProcessing(true);
 
         setStatusText('Uploading the file...');
         const uploadedFile = await fs.upload([file]);
-        if(!uploadedFile) return setStatusText('Error: Failed to upload file');
+        if(!uploadedFile) return showError('Error: Failed to upload file');
 
         setStatusText('Converting to image...');
         const imageFile = await convertPdfToImage(file);
-        if(!imageFile.file) return setStatusText('Error: Failed to convert PDF to image');
+        if(!imageFile.file) return showError('Error: Failed to convert PDF to image');
 
         setStatusText('Uploading the image...');
         const uploadedImage = await fs.upload([imageFile.file]);
-        if(!uploadedImage) return setStatusText('Error: Failed to upload image');
+        if(!uploadedImage) return showError('Error: Failed to upload image');
 
         setStatusText('Preparing data...');
         const uuid = generateUUID();
@@ -46,17 +52,31 @@ const Upload = () => {
 
         setStatusText('Analyzing...');
 
-        const feedback = await ai.feedback(
-            uploadedFile.path,
-            prepareInstructions({ jobTitle, jobDescription })
-        )
-        if (!feedback) return setStatusText('Error: Failed to analyze resume');
+        let feedback;
+        try {
+            feedback = await ai.feedback(
+                uploadedFile.path,
+                prepareInstructions({ jobTitle, jobDescription, AIResponseFormat })
+            )
+        } catch (error: any) {
+            console.error(error);
+            return showError(`Error: ${error?.message || 'Failed to analyze resume'}`);
+        }
+        if (!feedback) return showError('Error: Failed to analyze resume');
 
-        const feedbackText = typeof feedback.message.content === 'string'
+        let feedbackText = typeof feedback.message.content === 'string'
             ? feedback.message.content
             : feedback.message.content[0].text;
 
-        data.feedback = JSON.parse(feedbackText);
+        // Sometimes the AI wraps the answer in ```json ... ``` — remove it
+        feedbackText = feedbackText.replaceAll('```json', '').replaceAll('```', '').trim();
+
+        try {
+            data.feedback = JSON.parse(feedbackText);
+        } catch {
+            return showError('Error: The AI response was not valid JSON. Please try again.');
+        }
+
         await kv.set(`resume:${uuid}`, JSON.stringify(data));
         setStatusText('Analysis complete, redirecting...');
         console.log(data);
@@ -91,7 +111,7 @@ const Upload = () => {
                             <img src="/images/resume-scan.gif" className="w-full" />
                         </>
                     ) : (
-                        <h2>Drop your resume for an ATS score and improvement tips</h2>
+                        <h2>{statusText.startsWith('Error') ? statusText : 'Drop your resume for an ATS score and improvement tips'}</h2>
                     )}
                     {!isProcessing && (
                         <form id="upload-form" onSubmit={handleSubmit} className="flex flex-col gap-4 mt-8">
