@@ -8,13 +8,13 @@ export const meta = ()=>([
 ])
 
 const auth = () => {
-    const { isLoading, auth } = usePuterStore();
+    const { isLoading, auth, error, clearError } = usePuterStore();
     const location = useLocation();
     const next = location.search.split('next=')[1];
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (auth.isAuthenticated) navigate(next);
+        if (auth.isAuthenticated) navigate(next || '/');
     }, [auth.isAuthenticated, next])
 
   return (
@@ -37,13 +37,27 @@ const auth = () => {
                                 <p>Log Out</p>
                             </button>
                         ) : (
-                           <button className="auth-button" onClick={auth.signIn}>
+                           <button
+                                className="auth-button"
+                                onClick={() => {
+                                    clearError();
+                                    auth.signIn();
+                                }}
+                            >
                                 <p>Log in</p>
                             </button>
                         )}
                     </>
                 )}
             </div>
+            {!auth.isAuthenticated && (
+                <div className="flex flex-col gap-2 text-center max-w-xs">
+                    <p className="text-sm text-gray-500">
+                        Sign-in opens a Puter window. If nothing opens, allow pop-ups for this site and try again.
+                    </p>
+                    {error && <p className="text-sm text-red-600">{error}</p>}
+                </div>
+            )}
         </section>
     </div>
    </main>

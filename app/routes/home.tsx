@@ -13,31 +13,41 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function Home() {
-    const { auth, kv } = usePuterStore(); 
+    const { auth, isLoading, kv } = usePuterStore();
     const navigate = useNavigate();
     const [resumes, setResumes] = useState<Resume[]>([]);
     const [loadingResumes, setLoadingResumes] = useState(false);
 
     useEffect(() => {
-        if (!auth.isAuthenticated) navigate('/auth?next=/');
-    }, [auth.isAuthenticated])
+        if (!isLoading && !auth.isAuthenticated) navigate('/auth?next=/');
+    }, [isLoading, auth.isAuthenticated])
 
     useEffect(() => {
+    // Calling Puter APIs before the user is signed in would trigger Puter's
+    // consent dialog on page load, so wait until the user is authenticated.
+    if (!auth.isAuthenticated) return;
+
     const loadResumes = async () => {
       setLoadingResumes(true);
 
-      const resumes = (await kv.list('resume:*', true)) as KVItem[];
+      try {
+        const resumes = (await kv.list('resume:*', true)) as KVItem[];
 
-      const parsedResumes = resumes?.map((resume) => (
-          JSON.parse(resume.value) as Resume
-      ))
+        const parsedResumes = resumes?.map((resume) => (
+            JSON.parse(resume.value) as Resume
+        ))
 
-      setResumes(parsedResumes || []);
-      setLoadingResumes(false);
+        setResumes(parsedResumes || []);
+      } catch (error) {
+        console.error('Failed to load resumes', error);
+        setResumes([]);
+      } finally {
+        setLoadingResumes(false);
+      }
     }
 
     loadResumes()
-  }, []);
+  }, [auth.isAuthenticated]);
 
   return <main className="bg-[url('/images/bg-main.svg')] bg-cover">
    <Navbar />

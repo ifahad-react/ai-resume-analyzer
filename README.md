@@ -8,6 +8,8 @@ An AI-powered resume analyzer. Upload a PDF resume, optionally add the job you a
 
 Sign-in is handled by [Puter](https://puter.com). A Puter account is free and takes a few seconds to create. When you open the demo, a Puter prompt appears; click **Continue** and sign in or sign up.
 
+Puter signs you in through a pop-up window, so your browser must allow pop-ups for the site. If nothing opens when you click **Log in**, allow pop-ups for the demo site (in Chrome, open `chrome://settings/content/popups` and add the site to the allowed list) and try again.
+
 The app is a fully client-side single-page app with no backend and no API keys of its own. Under Puter's user-pays model, AI usage and cloud storage are billed to the signed-in user's own Puter account, so nothing is charged to the developer.
 
 ## Features

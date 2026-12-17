@@ -178,7 +178,16 @@ export const usePuterStore = create<PuterStore>((set, get) => {
       await puter.auth.signIn();
       await checkAuthStatus();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sign in failed";
+      // Puter rejects with an object like { error: "popup_blocked", msg: "..." }
+      const code = (err as { error?: string } | null)?.error;
+      const msg =
+        code === "popup_blocked"
+          ? "The sign-in window was blocked by your browser. Allow pop-ups for this site and try again."
+          : code === "auth_window_closed"
+          ? "The sign-in window was closed before you finished. Please try again."
+          : err instanceof Error
+          ? err.message
+          : "Sign in failed";
       setError(msg);
     }
   };
